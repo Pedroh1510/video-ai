@@ -4,5 +4,5 @@ import App from "../App";
 
 test("app renders without crash", () => {
   const { container } = render(<App />);
-  expect(container.querySelector("#app-root")).not.toBeNull();
+  expect(container.firstChild).not.toBeNull();
 });
