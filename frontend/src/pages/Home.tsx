@@ -4,30 +4,28 @@ import { Link } from "react-router-dom";
 import { api } from "../api/client";
 import type { Video } from "../types";
 
+const statusColor: Record<string, string> = {
+  done: "#00ff88",
+  processing: "#ffbe0b",
+  pending: "#aaaaaa",
+  failed: "#e94560",
+};
+
 export function Home() {
   const [videos, setVideos] = useState<Video[]>([]);
   const [loading, setLoading] = useState(true);
-  const [showUpload, setShowUpload] = useState(false);
 
   useEffect(() => {
-    api.listVideos().then((v) => {
-      setVideos(v);
-      setLoading(false);
-    });
+    api.listVideos()
+      .then((v) => { setVideos(v); setLoading(false); })
+      .catch(() => setLoading(false));
   }, []);
-
-  const statusColor: Record<string, string> = {
-    done: "#00ff88",
-    processing: "#ffbe0b",
-    pending: "#aaaaaa",
-    failed: "#e94560",
-  };
 
   return (
     <div style={{ padding: 24, maxWidth: 900, margin: "0 auto" }}>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 16 }}>
         <h1 style={{ margin: 0 }}>VideoAI</h1>
-        <button onClick={() => setShowUpload(true)}>Upload</button>
+        <button>Upload</button>
       </div>
 
       {loading ? (
@@ -46,8 +44,8 @@ export function Home() {
                 </div>
                 <div style={{ display: "flex", gap: 8 }}>
                   {v.status === "done" && (
-                    <Link to={`/player/${v.id}`}>
-                      <button>Abrir</button>
+                    <Link to={`/player/${v.id}`} style={{ textDecoration: "none" }}>
+                      <span style={{ cursor: "pointer", padding: "4px 8px", border: "1px solid #555", borderRadius: 4 }}>Abrir</span>
                     </Link>
                   )}
                   <button onClick={async () => {

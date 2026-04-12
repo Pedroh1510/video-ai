@@ -36,7 +36,7 @@ describe("Home", () => {
   it("shows detection count", async () => {
     render(<MemoryRouter><Home /></MemoryRouter>);
     await waitFor(() => {
-      expect(screen.getByText(/5/)).toBeInTheDocument();
+      expect(screen.getByText(/5 detecções/)).toBeInTheDocument();
     });
   });
 
