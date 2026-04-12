@@ -1,0 +1,27 @@
+version: "3.9"
+
+services:
+  app:
+    build: .
+    ports:
+      - "8000:8000"
+    volumes:
+      - video_data:/data
+    environment:
+      - REDIS_URL=redis://redis:6379
+      - DATABASE_URL=sqlite:////data/db.sqlite3
+      - DATA_DIR=/data
+      - YOLO_MODEL=yolov8n.pt
+      - MIN_CONFIDENCE=0.5
+      - EXIT_FRAMES=30
+      - TTL_DAYS=7
+    depends_on:
+      - redis
+    restart: unless-stopped
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+
+volumes:
+  video_data:
