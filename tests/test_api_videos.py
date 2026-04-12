@@ -155,3 +155,30 @@ def test_get_detections_by_frame(client, db_session, tmp_data_dir):
     items = response.json()
     assert len(items) == 1
     assert items[0]["frame"] == 5
+
+
+def test_stream_video_returns_file(client, db_session, tmp_data_dir):
+    import os
+    # Create actual file
+    vid_path = os.path.join(tmp_data_dir, "uploads", "stream_test.mp4")
+    os.makedirs(os.path.dirname(vid_path), exist_ok=True)
+    with open(vid_path, "wb") as f:
+        f.write(b"\x00" * 100)
+
+    data = _upload(client, tmp_data_dir, "stream_test.mp4")
+    vid_id = data["video_id"]
+
+    # Update path to point to actual file
+    from backend.models import Video as VideoModel
+    db_session.query(VideoModel).filter(VideoModel.id == vid_id).update(
+        {"original_path": vid_path}
+    )
+    db_session.commit()
+
+    response = client.get(f"/api/videos/{vid_id}/stream")
+    assert response.status_code == 200
+
+
+def test_stream_video_not_found(client):
+    response = client.get("/api/videos/nonexistent/stream")
+    assert response.status_code == 404

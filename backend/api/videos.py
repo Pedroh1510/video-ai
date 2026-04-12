@@ -7,7 +7,7 @@ from datetime import datetime, timedelta, timezone
 
 import redis as redis_lib
 from fastapi import APIRouter, Depends, UploadFile, File, HTTPException
-from fastapi.responses import StreamingResponse
+from fastapi.responses import FileResponse, StreamingResponse
 from sqlalchemy.orm import Session
 
 from backend.database import get_db
@@ -73,6 +73,14 @@ def list_videos(db: Session = Depends(get_db)):
         out.detection_count = count
         result.append(out)
     return result
+
+
+@router.get("/videos/{video_id}/stream")
+def stream_video(video_id: str, db: Session = Depends(get_db)):
+    video = db.query(Video).filter(Video.id == video_id).first()
+    if not video or not os.path.exists(video.original_path):
+        raise HTTPException(status_code=404, detail="Video not found")
+    return FileResponse(video.original_path, media_type="video/mp4")
 
 
 @router.get("/videos/{video_id}", response_model=VideoOut)
