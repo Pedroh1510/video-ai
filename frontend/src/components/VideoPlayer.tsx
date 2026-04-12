@@ -23,12 +23,17 @@ interface Props {
   seekTo: number | null;         // when set, player seeks to this time
 }
 
-export function VideoPlayer({ videoUrl, detections, onTimeUpdate, seekTo }: Props) {
+export function VideoPlayer({ videoId: _videoId, videoUrl, detections, onTimeUpdate, seekTo }: Props) {
   const videoRef = useRef<HTMLVideoElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const playerRef = useRef<ReturnType<typeof videojs> | null>(null);
   const currentTimeRef = useRef(0);
   const [duration, setDuration] = useState(0);
+  const detectionsRef = useRef<Detection[]>(detections);
+  const onTimeUpdateRef = useRef(onTimeUpdate);
+
+  useEffect(() => { detectionsRef.current = detections; }, [detections]);
+  useEffect(() => { onTimeUpdateRef.current = onTimeUpdate; }, [onTimeUpdate]);
 
   useEffect(() => {
     if (!videoRef.current) return;
@@ -36,11 +41,14 @@ export function VideoPlayer({ videoUrl, detections, onTimeUpdate, seekTo }: Prop
     player.src({ src: videoUrl, type: "video/mp4" });
     playerRef.current = player;
 
+    player.on("loadedmetadata", () => {
+      setDuration(player.duration() as number);
+    });
+
     player.on("timeupdate", () => {
       const t = player.currentTime() as number;
       currentTimeRef.current = t;
-      onTimeUpdate(t);
-      setDuration(player.duration() as number);
+      onTimeUpdateRef.current(t);
       drawBBoxes(t);
     });
 
@@ -72,7 +80,7 @@ export function VideoPlayer({ videoUrl, detections, onTimeUpdate, seekTo }: Prop
     // Find detections within 1 frame of current time
     const fps = 30;
     const frameWindow = 1 / fps;
-    const visible = detections.filter(
+    const visible = detectionsRef.current.filter(
       (d) => Math.abs(d.timestamp_seconds - currentTime) <= frameWindow
     );
 
