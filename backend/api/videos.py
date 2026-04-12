@@ -166,7 +166,8 @@ def stream_status(video_id: str, db: Session = Depends(get_db)):
 
     def event_generator():
         key = f"job_progress:{video_id}"
-        for _ in range(60):
+        deadline = time.time() + 1800  # 30 minute max
+        while time.time() < deadline:
             raw = redis_client.get(key)
             if raw:
                 payload = json.loads(raw)
