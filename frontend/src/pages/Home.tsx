@@ -1,28 +1,37 @@
 // frontend/src/pages/Home.tsx
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { api } from "../api/client";
 import type { Video } from "../types";
 
 const statusColor: Record<string, string> = {
   done: "#00ff88",
-  processing: "#ffbe0b",
   pending: "#aaaaaa",
   failed: "#e94560",
 };
 
 function ProgressBar({ videoId, onDone }: { videoId: string; onDone: () => void }) {
   const [progress, setProgress] = useState(0);
+  const onDoneRef = useRef(onDone);
+  useEffect(() => { onDoneRef.current = onDone; });
 
   useEffect(() => {
     const es = new EventSource(`/api/videos/${videoId}/status/stream`);
     es.onmessage = (e) => {
-      const data = JSON.parse(e.data);
-      setProgress(data.progress ?? 0);
-      if (data.status === "done" || data.status === "failed") {
-        es.close();
-        onDone();
+      try {
+        const data = JSON.parse(e.data);
+        setProgress(data.progress ?? 0);
+        if (data.status === "done" || data.status === "failed") {
+          es.close();
+          onDoneRef.current();
+        }
+      } catch {
+        // ignore malformed frames
       }
+    };
+    es.onerror = () => {
+      es.close();
+      onDoneRef.current();
     };
     return () => es.close();
   }, [videoId]);

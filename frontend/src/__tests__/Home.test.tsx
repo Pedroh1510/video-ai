@@ -8,11 +8,15 @@ import type { Video } from "../types";
 
 vi.mock("../api/client");
 
-vi.stubGlobal("EventSource", class {
-  onmessage: ((e: MessageEvent) => void) | null = null;
-  close() {}
-  constructor(public url: string) {}
-});
+class MockEventSource {
+  static instances: MockEventSource[] = [];
+  onmessage: ((e: { data: string }) => void) | null = null;
+  onerror: (() => void) | null = null;
+  close = vi.fn();
+  constructor(public url: string) {
+    MockEventSource.instances.push(this);
+  }
+}
 
 const mockVideos: Video[] = [
   {
@@ -29,6 +33,8 @@ const mockVideos: Video[] = [
 
 describe("Home", () => {
   beforeEach(() => {
+    MockEventSource.instances = [];
+    vi.stubGlobal("EventSource", MockEventSource);
     vi.mocked(api.listVideos).mockResolvedValue(mockVideos);
   });
 
@@ -67,5 +73,7 @@ describe("Home", () => {
     await waitFor(() => {
       expect(screen.getByText(/processing/i)).toBeInTheDocument();
     });
+    expect(MockEventSource.instances.length).toBeGreaterThan(0);
+    expect(MockEventSource.instances[0].url).toContain("/api/videos/v1/status/stream");
   });
 });
