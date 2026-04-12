@@ -1,0 +1,65 @@
+// frontend/src/pages/Home.tsx
+import { useEffect, useState } from "react";
+import { Link } from "react-router-dom";
+import { api } from "../api/client";
+import type { Video } from "../types";
+
+export function Home() {
+  const [videos, setVideos] = useState<Video[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [showUpload, setShowUpload] = useState(false);
+
+  useEffect(() => {
+    api.listVideos().then((v) => {
+      setVideos(v);
+      setLoading(false);
+    });
+  }, []);
+
+  const statusColor: Record<string, string> = {
+    done: "#00ff88",
+    processing: "#ffbe0b",
+    pending: "#aaaaaa",
+    failed: "#e94560",
+  };
+
+  return (
+    <div style={{ padding: 24, maxWidth: 900, margin: "0 auto" }}>
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 16 }}>
+        <h1 style={{ margin: 0 }}>VideoAI</h1>
+        <button onClick={() => setShowUpload(true)}>Upload</button>
+      </div>
+
+      {loading ? (
+        <div>Carregando...</div>
+      ) : videos.length === 0 ? (
+        <p>Nenhum vídeo encontrado. Faça um upload para começar.</p>
+      ) : (
+        <ul style={{ listStyle: "none", padding: 0 }}>
+          {videos.map((v) => (
+            <li key={v.id} style={{ marginBottom: 8, padding: 12, border: "1px solid #333", borderRadius: 6 }}>
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+                <div>
+                  <strong>{v.filename}</strong>
+                  <span style={{ marginLeft: 12, color: statusColor[v.status] }}>{v.status}</span>
+                  <span style={{ marginLeft: 12, color: "#aaa" }}>{v.detection_count} detecções</span>
+                </div>
+                <div style={{ display: "flex", gap: 8 }}>
+                  {v.status === "done" && (
+                    <Link to={`/player/${v.id}`}>
+                      <button>Abrir</button>
+                    </Link>
+                  )}
+                  <button onClick={async () => {
+                    await api.deleteVideo(v.id);
+                    setVideos((prev) => prev.filter((x) => x.id !== v.id));
+                  }}>Deletar</button>
+                </div>
+              </div>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
