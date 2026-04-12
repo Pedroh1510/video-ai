@@ -8,6 +8,12 @@ import type { Video } from "../types";
 
 vi.mock("../api/client");
 
+vi.stubGlobal("EventSource", class {
+  onmessage: ((e: MessageEvent) => void) | null = null;
+  close() {}
+  constructor(public url: string) {}
+});
+
 const mockVideos: Video[] = [
   {
     id: "v1",
@@ -51,5 +57,15 @@ describe("Home", () => {
   it("shows upload button", async () => {
     render(<MemoryRouter><Home /></MemoryRouter>);
     expect(screen.getByText(/upload/i)).toBeInTheDocument();
+  });
+
+  it("shows progress for processing video", async () => {
+    vi.mocked(api.listVideos).mockResolvedValue([
+      { ...mockVideos[0], status: "processing", detection_count: 0 },
+    ]);
+    render(<MemoryRouter><Home /></MemoryRouter>);
+    await waitFor(() => {
+      expect(screen.getByText(/processing/i)).toBeInTheDocument();
+    });
   });
 });

@@ -11,6 +11,33 @@ const statusColor: Record<string, string> = {
   failed: "#e94560",
 };
 
+function ProgressBar({ videoId, onDone }: { videoId: string; onDone: () => void }) {
+  const [progress, setProgress] = useState(0);
+
+  useEffect(() => {
+    const es = new EventSource(`/api/videos/${videoId}/status/stream`);
+    es.onmessage = (e) => {
+      const data = JSON.parse(e.data);
+      setProgress(data.progress ?? 0);
+      if (data.status === "done" || data.status === "failed") {
+        es.close();
+        onDone();
+      }
+    };
+    return () => es.close();
+  }, [videoId]);
+
+  return (
+    <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+      <span>processing</span>
+      <div style={{ width: 80, height: 6, background: "#333", borderRadius: 3 }}>
+        <div style={{ width: `${progress}%`, height: "100%", background: "#ffbe0b", borderRadius: 3 }} />
+      </div>
+      <span style={{ fontSize: 10, color: "#aaa" }}>{progress}%</span>
+    </div>
+  );
+}
+
 export function Home() {
   const [videos, setVideos] = useState<Video[]>([]);
   const [loading, setLoading] = useState(true);
@@ -39,7 +66,13 @@ export function Home() {
               <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
                 <div>
                   <strong>{v.filename}</strong>
-                  <span style={{ marginLeft: 12, color: statusColor[v.status] }}>{v.status}</span>
+                  {v.status === "processing" ? (
+                    <ProgressBar videoId={v.id} onDone={() => {
+                      api.listVideos().then(setVideos);
+                    }} />
+                  ) : (
+                    <span style={{ marginLeft: 12, color: statusColor[v.status] }}>{v.status}</span>
+                  )}
                   <span style={{ marginLeft: 12, color: "#aaa" }}>{v.detection_count} detecções</span>
                 </div>
                 <div style={{ display: "flex", gap: 8 }}>
