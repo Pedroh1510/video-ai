@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { api } from "../api/client";
 import type { Video } from "../types";
+import { UploadModal } from "../components/UploadModal";
 
 const statusColor: Record<string, string> = {
   done: "#00ff88",
@@ -50,6 +51,9 @@ function ProgressBar({ videoId, onDone }: { videoId: string; onDone: () => void 
 export function Home() {
   const [videos, setVideos] = useState<Video[]>([]);
   const [loading, setLoading] = useState(true);
+  const [showUpload, setShowUpload] = useState(false);
+
+  const refresh = () => api.listVideos().then(setVideos).catch(() => {});
 
   useEffect(() => {
     api.listVideos()
@@ -61,8 +65,13 @@ export function Home() {
     <div style={{ padding: 24, maxWidth: 900, margin: "0 auto" }}>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 16 }}>
         <h1 style={{ margin: 0 }}>VideoAI</h1>
-        <button>Upload</button>
+        <button onClick={() => setShowUpload(true)}>Upload</button>
       </div>
+      <UploadModal
+        open={showUpload}
+        onClose={() => setShowUpload(false)}
+        onUploaded={() => { setShowUpload(false); refresh(); }}
+      />
 
       {loading ? (
         <div>Carregando...</div>
