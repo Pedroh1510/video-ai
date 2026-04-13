@@ -10,10 +10,12 @@ vi.mock("../api/client");
 
 class MockEventSource {
   static instances: MockEventSource[] = [];
+  url: string;
   onmessage: ((e: { data: string }) => void) | null = null;
   onerror: (() => void) | null = null;
   close = vi.fn();
-  constructor(public url: string) {
+  constructor(url: string) {
+    this.url = url;
     MockEventSource.instances.push(this);
   }
 }

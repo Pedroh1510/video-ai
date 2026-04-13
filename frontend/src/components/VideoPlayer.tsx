@@ -1,6 +1,7 @@
 // frontend/src/components/VideoPlayer.tsx
 import { useEffect, useRef, useState } from "react";
 import videojs from "video.js";
+import "video.js/dist/video-js.css";
 import type { Detection } from "../types";
 
 // class-name to color mapping (consistent per session)
@@ -23,7 +24,7 @@ interface Props {
   seekTo: number | null;         // when set, player seeks to this time
 }
 
-export function VideoPlayer({ videoId: _videoId, videoUrl, detections, onTimeUpdate, seekTo }: Props) {
+export function VideoPlayer({ videoUrl, detections, onTimeUpdate, seekTo }: Props) {
   const videoRef = useRef<HTMLVideoElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const playerRef = useRef<ReturnType<typeof videojs> | null>(null);
@@ -35,47 +36,49 @@ export function VideoPlayer({ videoId: _videoId, videoUrl, detections, onTimeUpd
   useEffect(() => { detectionsRef.current = detections; }, [detections]);
   useEffect(() => { onTimeUpdateRef.current = onTimeUpdate; }, [onTimeUpdate]);
 
-  useEffect(() => {
-    if (!videoRef.current) return;
-    const player = videojs(videoRef.current, { controls: true, fluid: true });
-    player.src({ src: videoUrl, type: "video/mp4" });
-    playerRef.current = player;
-
-    player.on("loadedmetadata", () => {
-      setDuration(player.duration() as number);
-    });
-
-    player.on("timeupdate", () => {
-      const t = player.currentTime() as number;
-      currentTimeRef.current = t;
-      onTimeUpdateRef.current(t);
-      drawBBoxes(t);
-    });
-
-    return () => {
-      player.dispose();
-    };
-  }, [videoUrl]);
-
-  useEffect(() => {
-    if (seekTo !== null && playerRef.current) {
-      playerRef.current.currentTime(seekTo);
-    }
-  }, [seekTo]);
-
   const drawBBoxes = (currentTime: number) => {
     const canvas = canvasRef.current;
     const video = videoRef.current;
-    if (!canvas || !video) return;
+    if (!canvas || !video || !video.videoWidth || !video.videoHeight) return;
 
-    canvas.width = video.clientWidth;
-    canvas.height = video.clientHeight;
+    // Compute actual rendered video area inside the element (object-fit: contain)
+    const elW = video.clientWidth;
+    const elH = video.clientHeight;
+    const videoAspect = video.videoWidth / video.videoHeight;
+    const elAspect = elW / elH;
+
+    let renderW: number, renderH: number, offsetX: number, offsetY: number;
+    if (elAspect > videoAspect) {
+      // Pillarboxed (black bars left/right)
+      renderH = elH;
+      renderW = renderH * videoAspect;
+      offsetX = (elW - renderW) / 2;
+      offsetY = 0;
+    } else {
+      // Letterboxed (black bars top/bottom)
+      renderW = elW;
+      renderH = renderW / videoAspect;
+      offsetX = 0;
+      offsetY = (elH - renderH) / 2;
+    }
+
+    // Position canvas exactly over the rendered video frame
+    const videoRect = video.getBoundingClientRect();
+    const containerRect = canvas.parentElement!.getBoundingClientRect();
+    canvas.style.left = `${videoRect.left - containerRect.left + offsetX}px`;
+    canvas.style.top = `${videoRect.top - containerRect.top + offsetY}px`;
+    canvas.style.right = "auto";
+    canvas.style.width = `${renderW}px`;
+    canvas.style.height = `${renderH}px`;
+
+    canvas.width = Math.round(renderW);
+    canvas.height = Math.round(renderH);
     const ctx = canvas.getContext("2d");
     if (!ctx) return;
     ctx.clearRect(0, 0, canvas.width, canvas.height);
 
-    const scaleX = video.clientWidth / (video.videoWidth || 1);
-    const scaleY = video.clientHeight / (video.videoHeight || 1);
+    const scaleX = renderW / video.videoWidth;
+    const scaleY = renderH / video.videoHeight;
 
     // Find detections within 1 frame of current time
     const fps = 30;
@@ -104,18 +107,46 @@ export function VideoPlayer({ videoId: _videoId, videoUrl, detections, onTimeUpd
     });
   };
 
+  useEffect(() => {
+    if (!videoRef.current) return;
+    const player = videojs(videoRef.current, { controls: true, fill: true });
+    player.src({ src: videoUrl, type: "video/mp4" });
+    playerRef.current = player;
+
+    player.on("loadedmetadata", () => {
+      setDuration(player.duration() as number);
+    });
+
+    player.on("timeupdate", () => {
+      const t = player.currentTime() as number;
+      currentTimeRef.current = t;
+      onTimeUpdateRef.current(t);
+      drawBBoxes(t);
+    });
+
+    return () => {
+      player.dispose();
+    };
+  }, [videoUrl]);
+
+  useEffect(() => {
+    if (seekTo !== null && playerRef.current) {
+      playerRef.current.currentTime(seekTo);
+    }
+  }, [seekTo]);
+
   return (
     <div
       data-testid="video-container"
-      style={{ position: "relative", flex: 1, background: "#000", display: "flex", flexDirection: "column" }}
+      style={{ position: "relative", flex: 1, minHeight: 0, background: "#000", display: "flex", flexDirection: "column", overflow: "hidden" }}
     >
-      <div data-vjs-player style={{ flex: 1 }}>
+      <div data-vjs-player style={{ flex: 1, minHeight: 0, overflow: "hidden" }}>
         <video ref={videoRef} className="video-js vjs-big-play-centered" />
       </div>
       <canvas
         ref={canvasRef}
         data-testid="bbox-canvas"
-        style={{ position: "absolute", top: 0, left: 0, right: 0, pointerEvents: "none" }}
+        style={{ position: "absolute", top: 0, left: 0, pointerEvents: "none" }}
       />
       <div
         data-testid="timeline-markers"

@@ -1,5 +1,5 @@
 // frontend/src/__tests__/VideoPlayer.test.tsx
-import { vi, describe, it, expect, beforeEach } from "vitest";
+import { vi, describe, it, expect } from "vitest";
 import { render, screen } from "@testing-library/react";
 import { VideoPlayer } from "../components/VideoPlayer";
 import type { Detection } from "../types";
