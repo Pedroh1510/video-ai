@@ -22,9 +22,10 @@ interface Props {
   detections: Detection[];       // ALL frame detections (all_frames=true)
   onTimeUpdate: (t: number) => void;
   seekTo: number | null;         // when set, player seeks to this time
+  selectedClass?: string | null; // when set, only bboxes of this class are drawn
 }
 
-export function VideoPlayer({ videoUrl, detections, onTimeUpdate, seekTo }: Props) {
+export function VideoPlayer({ videoUrl, detections, onTimeUpdate, seekTo, selectedClass = null }: Props) {
   const videoRef = useRef<HTMLVideoElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const playerRef = useRef<ReturnType<typeof videojs> | null>(null);
@@ -32,9 +33,11 @@ export function VideoPlayer({ videoUrl, detections, onTimeUpdate, seekTo }: Prop
   const [duration, setDuration] = useState(0);
   const detectionsRef = useRef<Detection[]>(detections);
   const onTimeUpdateRef = useRef(onTimeUpdate);
+  const selectedClassRef = useRef<string | null>(selectedClass);
 
   useEffect(() => { detectionsRef.current = detections; }, [detections]);
   useEffect(() => { onTimeUpdateRef.current = onTimeUpdate; }, [onTimeUpdate]);
+  useEffect(() => { selectedClassRef.current = selectedClass; }, [selectedClass]);
 
   const drawBBoxes = (currentTime: number) => {
     const canvas = canvasRef.current;
@@ -80,11 +83,14 @@ export function VideoPlayer({ videoUrl, detections, onTimeUpdate, seekTo }: Prop
     const scaleX = renderW / video.videoWidth;
     const scaleY = renderH / video.videoHeight;
 
-    // Find detections within 1 frame of current time
+    // Find detections within 1 frame of current time, filtered by selected class
     const fps = 30;
     const frameWindow = 1 / fps;
+    const cls = selectedClassRef.current;
     const visible = detectionsRef.current.filter(
-      (d) => Math.abs(d.timestamp_seconds - currentTime) <= frameWindow
+      (d) =>
+        Math.abs(d.timestamp_seconds - currentTime) <= frameWindow &&
+        (cls === null || d.class_name === cls)
     );
 
     visible.forEach((d) => {
@@ -135,6 +141,11 @@ export function VideoPlayer({ videoUrl, detections, onTimeUpdate, seekTo }: Prop
     }
   }, [seekTo]);
 
+  // Redraw bboxes immediately when filter changes (player may be paused)
+  useEffect(() => {
+    drawBBoxes(currentTimeRef.current);
+  }, [selectedClass]);
+
   return (
     <div
       data-testid="video-container"
@@ -158,7 +169,7 @@ export function VideoPlayer({ videoUrl, detections, onTimeUpdate, seekTo }: Prop
         }}
       >
         {detections
-          .filter((d) => d.event_type !== null && duration > 0)
+          .filter((d) => d.event_type !== null && duration > 0 && (selectedClass === null || d.class_name === selectedClass))
           .map((d) => (
             <div
               key={d.id}

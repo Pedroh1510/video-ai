@@ -1,19 +1,18 @@
 // frontend/src/components/DetectionSidebar.tsx
-import { useState } from "react";
 import type { Detection } from "../types";
 
 interface Props {
   detections: Detection[];
   onSeek: (timestamp: number) => void;
   currentTime: number;
+  selectedClass: string | null;
+  onClassChange: (cls: string | null) => void;
 }
 
-export function DetectionSidebar({ detections, onSeek, currentTime }: Props) {
-  const [activeClass, setActiveClass] = useState<string | null>(null);
-
+export function DetectionSidebar({ detections, onSeek, currentTime, selectedClass, onClassChange }: Props) {
   const classes = Array.from(new Set(detections.map((d) => d.class_name)));
-  const filtered = activeClass
-    ? detections.filter((d) => d.class_name === activeClass)
+  const filtered = selectedClass
+    ? detections.filter((d) => d.class_name === selectedClass)
     : detections;
 
   const activeIndex = filtered.reduce(
@@ -29,16 +28,16 @@ export function DetectionSidebar({ detections, onSeek, currentTime }: Props) {
     <div style={{ width: 220, background: "#1a1a2e", padding: 12, overflowY: "auto", display: "flex", flexDirection: "column", gap: 4 }}>
       <div style={{ marginBottom: 8, display: "flex", gap: 4, flexWrap: "wrap" }}>
         <button
-          onClick={() => setActiveClass(null)}
-          style={{ background: activeClass === null ? "#e94560" : "#333", color: "#fff", border: "none", borderRadius: 10, padding: "2px 10px", cursor: "pointer" }}
+          onClick={() => onClassChange(null)}
+          style={{ background: selectedClass === null ? "#e94560" : "#333", color: "#fff", border: "none", borderRadius: 10, padding: "2px 10px", cursor: "pointer" }}
         >
           Todos
         </button>
         {classes.map((cls) => (
           <button
             key={cls}
-            onClick={() => setActiveClass(activeClass === cls ? null : cls)}
-            style={{ background: activeClass === cls ? "#e94560" : "#333", color: "#fff", border: "none", borderRadius: 10, padding: "2px 10px", cursor: "pointer" }}
+            onClick={() => onClassChange(selectedClass === cls ? null : cls)}
+            style={{ background: selectedClass === cls ? "#e94560" : "#333", color: "#fff", border: "none", borderRadius: 10, padding: "2px 10px", cursor: "pointer" }}
           >
             {cls}
           </button>

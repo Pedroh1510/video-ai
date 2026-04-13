@@ -13,6 +13,7 @@ export function Player() {
   const [allDetections, setAllDetections] = useState<Detection[]>([]);
   const [currentTime, setCurrentTime] = useState(0);
   const [seekTo, setSeekTo] = useState<number | null>(null);
+  const [selectedClass, setSelectedClass] = useState<string | null>(null);
 
   useEffect(() => {
     if (!videoId) return;
@@ -42,11 +43,14 @@ export function Player() {
           detections={allDetections}
           onTimeUpdate={setCurrentTime}
           seekTo={seekTo}
+          selectedClass={selectedClass}
         />
         <DetectionSidebar
           detections={detections}
           onSeek={handleSeek}
           currentTime={currentTime}
+          selectedClass={selectedClass}
+          onClassChange={setSelectedClass}
         />
       </div>
     </div>
